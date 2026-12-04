@@ -1,14 +1,12 @@
-﻿{
+{
+  "type": "github",
+  "repo": "https://github.com/Tamiandy/Skills",
+  "installedAt": "2026-12-04T09:00:00.000Z",
   "skill_name": "ai-drama-producer",
   "version": "3.0.0",
-  "created_date": "2026-11-05",
   "last_updated": "2026-12-04",
-  "source": {
-    "type": "github",
-    "original_path": "https://github.com/Tamiandy/Skills/tree/main/ai-drama-producer",
-    "upstream_repo": "https://github.com/Tamiandy/Skills",
-    "baseline_version": "2.0"
-  },
+  "source_path": "https://github.com/Tamiandy/Skills/tree/main/ai-drama-producer",
+  "baseline_version": "2.0",
   "dependencies": {
     "minimaxh3_reference": {
       "version": "2.1.1",
@@ -18,7 +16,5 @@
       "usage": "核心约束与机检规则提取至 references/13_模型特化_MiniMaxH3.md"
     }
   },
-  "changelog_file": "CHANGELOG.md",
-  "installed_to": "%APPDATA%/xyz.chatboxapp.app/skills/ai-drama-producer",
-  "installation_notes": "安装后自动填充 installed_to 字段；安装路径通常为 %APPDATA%/xyz.chatboxapp.app/skills/ai-drama-producer"
+  "changelog_file": "CHANGELOG.md"
 }
