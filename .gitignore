@@ -1,0 +1,27 @@
+# ai-drama-producer 技能仓库
+
+## 忽略文件
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 临时文件
+*.tmp
+*.bak
+*.log
+
+# 本地测试
+test/
+temp/
+scratch/
