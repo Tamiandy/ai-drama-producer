@@ -7,6 +7,7 @@ description: >
   环节进度、提示词生成、文件整理、平台激励、风格趋势时使用此技能。
   v3.0 新增支持 Seedance / Wan / MiniMaxH3 三类主力视频生成模型。
 version: 3.0.0
+source: https://github.com/Tamiandy/Skills/tree/main/ai-drama-producer
 source_tracking: true
 dependencies:
   - forest-laoli-h3@2.1.1
