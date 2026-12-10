@@ -4,6 +4,15 @@
 
 ---
 
+## v3.2.0（2026-12-11）· 项目配置文件改为按项目拆分
+
+- **目录变更**：根目录新增 `Projects/` 文件夹，存放各漫剧项目的配置文件 `PROJECT_{项目名称}.md`（每个项目一份）；原根目录单一 `PROJECT.md` 废弃。
+- **启动协议**：新增"确认当前项目"步骤——列出 `Projects/PROJECT_*.md`，仅一个则直接用，多个则询问用户处理哪个。
+- **术语约定**：技能与 references 中出现的 `PROJECT.md` 均指 `Projects/PROJECT_{项目名称}.md`。
+- 配置项表与初始化流程不变，仅路径变更。旧项目：把根目录 `PROJECT.md` 改名为 `Projects/PROJECT_{项目名称}.md` 即可，内容无需改动。
+
+---
+
 ## v3.1.1（2026-12-11）· 精简与一致性清理
 
 - **changelog 内容移出 SKILL**：删除 frontmatter 版本说明行、§1.1 版本注记、§8 版本历史代码块；版本历史唯一来源为 `CHANGELOG.md` + `source.json`。
