@@ -1,4 +1,4 @@
----
+﻿---
 name: ai-drama-producer
 description: >
   AI 漫剧项目的制片与流程管理（监管/执行链）。管理项目文件树、追踪七环节状态、
@@ -12,7 +12,7 @@ whenToUse: >
   仅聊创作理论、平台资讯而不落到项目文件时不用。
 user-invocable: true
 version: 4.1.0
-source: https://github.com/Tamiandy/Skills/tree/main/ai-drama-producer
+source: https://github.com/Tamiandy/ai-drama-producer
 source_tracking: true
 ---
 
