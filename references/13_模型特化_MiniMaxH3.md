@@ -1,256 +1,78 @@
-# MiniMax H3 视频生成特化规范
+# MiniMax H3 模型特化（索引 + 硬规速查页）
+
+> 本文件是 `06` 的模型特化补充，适用 `target_model: minimax-h3`（checkpoint：`H3-Base-FL2VA` / `H3-Base-Ref2VA`）。
+> **细则已内化**：深度规则在 `references/h3/`（20 份原文，加载分层见 §五），机检脚本在 `scripts/h3_lint.py`。
+> 与 06_视频提示词格式规范冲突时本文件优先（06§八）。设计前提：H3 吃图不吃复杂文字／按词找画面（否定词被丢弃、词根被渲染）／
+> 抽象词=通用滤镜／正文必须英文（仅 `<d>` 台词保留中文）／单段 4–15s 独立生成零记忆／门窗-画外动作-坐标必须显式锁死。
+
+## 一、出稿硬规 20 条（速查，细则出处见 h3/）
+
+1. 单段 4–15s，与 `duration_seconds` 一致。
+2. Ref2VA：图≤9、视频≤3（每段2–15s总≤15s）、音频≤3（必须挂图/视频）、总数≤12；**全片图槽一次钉死、每段全挂不省图**（省中间图→后续 Picture N 全部错位）。
+3. 正文英文；`<d>[Chinese] …</d>` 语言标签必带。
+4. 词根零容忍：分号后禁否定/镜头术语/抽象评价/心理动词/比喻/声音词（h3-lexicon-cleanup）。
+5. 镜行两区：分号前 景别·机位·运镜；分号后 只写可见状态与动作。
+6. 首镜无时间戳；后续 `[Shot N] At 00:04.000,` 严格递增且<段时长。
+7. 切镜只用官方短语：`the camera cuts to / the shot cuts to / transitions to / changes to / switches to`。
+8. 越轴只写正向不变式，不写 line/axis/frame：`The camera stays on the same side of them throughout; she is on the left…`
+9. `[Shot 1]` 必有一个具名主体；禁"X与Y同框"并列；禁悬空代词。
+10. 画外声固定公式 `says in an off-screen voiceover: <d>[Chinese]…</d> while lips remain completely closed`；整段不入画角色**不写 `<Subject N>` 标签**（会画进屋里）。
+11. 同性别多说话人声学反差锁（音高/音质/语速反写），做不到拆段（H26）。
+12. 情绪落成四区肌肉（眉/眼/口/颌可见动作+计数），禁结论词（h3 acting-facs）。
+13. 运镜带物理刻度+文戏收敛：推拉给距离+时长+轨道；禁升格/Hit-Stop/急速变焦/摇臂等；对话段固定机位主力、15s 段最多 1–2 镜微推。
+14. 道具首现必写支撑面（H22 接地）。
+15. 段首复述同一张空间锚点卡（只列资产图真实存在的单数家具，禁 wall of/rows of，H28）；每镜末正向维持句（H24）；末镜 1 秒定格句（H27）。
+16. 一镜一个主角动作+正文 ≤70 词（>75 WARN，>100 FAIL，H23/H25）。
+17. 门窗状态锁：人绝不穿过门/窗洞（alpha 融化，H29）；未开门段全程 `stays shut`；段末有开关门→场景标 `partially_preserved` 且段首锚点只锁墙面家具（H31 防双扇门分裂）。
+18. 同框硬锁：一镜最多两人，第二人禁旁观动词（H30）；段内无走位依托物禁跳变（H32 防分身）。
+19. 画外声源动作隔离：门外敲门等严禁写进正文，正文只写可见受迫结果，声音归 soundscape（H31）。
+20. 三层分工：**外形锁图、空间锁位、氛围靠写**（09 三区原则的 H3 实证版）；段首氛围六件套（光源方向/光质/介质/色板/前景/高光，最少①③⑤）在 `[Shot 1]` 前，顺序 风格→光位→空气→空间锚点；空词（atmospheric/moody/cinematic/volumetric…）必删（H35）。
+
+## 二、格式映射（09 八段 → H3）
+
+- 投喂稿两型：**三字段**（T2VA/I2VA/FL2VA/L2VA：integrated_multimodal_description / overall_soundscape /
+  non_diegetic_music）；**六段式**（Ref2VA：subject_definitions / summary / retention_analysis /
+  detailed_description / overall_soundscape / non_diegetic_music，顺序固定）。
+- 06 的 @登记名 → H3 `<Subject N>`/`<Picture N>` 槽表：在 `OUT_…_H3图槽表.md` 维护
+  `@登记名 ↔ 槽号 ↔ 文件`；正文只用槽标签。**锚定词一律取 05 `EN:` 落盘行，禁止现场翻译（R16）**。
+- 09 时间码 → `[Shot N] At mm:ss.mmm`；首镜无时间戳。
+- 09 段长派生：按情绪节拍 4–15s（非固定 15/30）。
+
+## 三、G0 六项锁（投 H3 项目开工前）
+
+A 模式(T2VA/I2VA/L2VA/FL2VA/Ref2VA 默认 Ref2VA)｜B 时长档(4/5/8/10/12/15)｜C 画风基底
+(BASE_LIVE/ANIME/2D/INK，未定不动手)｜D 资产形态(M1 文字/M2 锁图)｜E 段缝(尾帧锚/换机位硬切/空镜——即 09 段缝切法)｜
+F 空间锚点卡(家具清单+座位站位+三方位+门窗初态，未钉不动手)。
+画幅：推荐 9:16，16:9 实测可用；**全片一个画幅、禁 auto、画幅不进正文只进载荷 aspect_ratio**。
+
+## 四、机检（H1–H36 · 环节七门）
 
-> 本文件是 `09_视频提示词格式规范.md` 的模型特化补充，核心约束提取自 `forest-laoli-h3 v2.1.1`。
-> 通用规则（两块式结构、时间码铁律、自包含原则）见 09；本文件只写 H3 特有的格式、约束与机检。
-> 适用模型：MiniMax H3（海螺 3.0 / Hailuo 3.0）
-> 配置项：`target_model: minimax-h3`
-> 更完整的 H3 规则见 `forest-laoli-h3 v2.1.1`（本文件是提取精要版，不替代完整包）。
-
----
-
-## 一、模型定位
-
-| 维度 | 值 |
-|---|---|
-| 单段时长 | **4–15 秒**（整数档：4 / 5 / 8 / 10 / 12 / 15s）超出截断或崩 |
-| 参考图上限 | **≤9 张**，每张必须在 `subject_definitions` 有定义 |
-| 正文语言 | **全英文**（`<d>` 内台词可含中文，`<d>` 外全英）|
-| 画幅 | 推荐 `9:16`，`16:9` 实测可用；**全片一个画幅，禁 `auto`** |
-| checkpoint 路由 | `H3-Base-FL2VA`（零/一/两图）→ 三字段；`H3-Base-Ref2VA`（多图参考）→ **六段式** |
-
----
-
-## 二、两个 Checkpoint 与输出格式
-
-### 2.1 路由选择
-
-| 配置项 `model_checkpoint` | 输入图数 | 输出格式 |
-|---|---|---|
-| `H3-Base-FL2VA` | 0 图（T2VA）| 三字段 |
-| `H3-Base-FL2VA` | 1 图首帧（I2VA）| 指令行 + 三字段 |
-| `H3-Base-FL2VA` | 1 图尾帧（L2VA）| 指令行 + 三字段 |
-| `H3-Base-FL2VA` | 2 图首尾帧（FL2VA）| 指令行 + 三字段 |
-| `H3-Base-Ref2VA` | 多模态参考（Ref2VA）| **六段式** |
-
-**漫剧项目推荐 `H3-Base-Ref2VA`（六段式）**：有角色三视图、场景主视角、道具图时必须用 Ref2VA。
-
-### 2.2 三字段（`H3-Base-FL2VA`）
-
-```
-integrated_multimodal_description
-overall_soundscape
-non_diegetic_music
-```
-
-### 2.3 六段式（`H3-Base-Ref2VA`，顺序固定不可调换）
-
-```
-subject_definitions
-summary
-retention_analysis
-detailed_description
-overall_soundscape
-non_diegetic_music
-```
-
-### 2.4 `detailed_description` 写法要点
-
-- **全英文**
-- 结构：`[Shot 1]`（无时间戳）→ 后续 `[Shot N] At MM:SS.mmm,`
-- 每镜：景别 + 机位角度 + 运镜 + 画面事实
-- 对白：`<d>[Chinese] 台词内容</d>`，说话人身份与语气写在 `<d>` 外
-- **单镜词数：45–70 词**（>75 词警告，>100 词 FAIL，直接丢指令）
-- **切镜四问**：视角/站位变 → 切；空间换 → 切；主体状态/时间跳 → 切；信息变 → 切；只是景别变化 → 不切，改运镜（`slides forward 15 cm over two seconds on a rail`）
-- 切镜绑定短语（官方固定，不用其他写法）：`the camera cuts to` / `the shot cuts to` / `the shot transitions to` / `the shot changes to` / `the shot switches to`
-- **运镜必须进主句**（`the camera slides forward 10 cm over two seconds`），不挂句尾当关键词
-
-### 2.5 `overall_soundscape`
-
-- 环境音、物理音、非语言人声（脚步、雨声、门轴、呼吸）
-- **不含台词**，**不含 BGM**
-
-### 2.6 `non_diegetic_music`
-
-- 只放 BGM：乐器、速度、情绪、进出时机
-- 无 BGM 写 `non_diegetic_music: N/A`（不写 `None.`/`无`/`-`）
-
-### 2.7 `subject_definitions` 写法
-
-```
-<Subject 1> is the young woman in Picture 1: black shoulder-length hair, pale skin, grey linen shirt, thin silver hairpin.
-```
-
-- 只写可见外观（发式/肤色/服装/体型/标记/随身物），不写性格/心理/声纹
-- **定义数 ≤9**；定义了就必须在 `detailed_description` 被引用
-- **Picture 编号 = 图槽序号**，必须与实际挂图顺序完全一致
-
-### 2.8 图槽铁律（P0-23，最高危）
-
-**全片图槽顺序一次钉死，每段全挂、一张不换、空槽留在尾部。**
-
-- 某段不用某图：**不能省图删槽**，必须仍然传那张图（该槽留满）
-- 省图后果：后续 `Picture N` 全部错位，直接卡死或人景贴反
-- 跨段同一 `Picture 3` 必须永远是同一张图
-
----
-
-## 三、词根清洗（五遍，H3 最高危机制）
-
-H3 按词根找画面，**否定词会被丢弃、词根会被渲染**。正文只能写可见事实。
-
-**五类需清洗的词根**：
-
-| 类型 | 示例 | 替换原则 |
-|---|---|---|
-| 否定词 | `no zoom` / `doesn't move` / `不要` | 删除否定，改写正向可见结果 |
-| 元描述词 | `composition` / `framing` / `axis` / `frame` | 删除，改写画面事实 |
-| 镜头术语 | `lens flare` / `bokeh` / `depth of field` | 删除或改写为可见光效描述 |
-| 情绪结论词 | `tense` / `nervous` / `紧张` | 改写为四区肌肉（见下） |
-| 声音硬根 | `her voice is hoarse` / `a sound of` | 移出正文，进 `overall_soundscape` |
-
-**四区肌肉（情绪落地方式）**：
-- 眉：`her left brow lifts two millimetres`
-- 眼：`her eyes stay on his face`
-- 口：`her upper lip presses flat`
-- 颌：`her jaw tightens`
-
----
-
-## 四、空间与站位约束
-
-### 4.1 站位四要素
-
-每段开头锚点卡必须包含：
-
-```
-[空间锚点]
-Room: 卧室（东墙窗/北墙床/西墙门）
-Positions: 角色A 画面左侧前景，角色B 画面右侧中景
-Door/Window state: 西墙门 stays shut（未开门段全程）
-```
-
-### 4.2 越轴不变式（双人对话必写）
-
-```
-角色A stays camera-left; 角色B stays camera-right throughout.
-```
-
-### 4.3 防分身（P0-11，P0-23）
-
-- 同一人物一镜内只出现一次
-- 段内无走位时，依托物**严禁跳变**（Shot 1 写「在左侧书桌旁」，Shot 4 不能无走位出现在「右侧窗台旁」）
-- 同框人数硬锁：**一镜最多两人**
-
-### 4.4 门窗状态锁（P0-25）
-
-- 未开门段所有镜行末尾：`the closed door stays shut`
-- 有门状态变化的段：`retention_analysis` 里标 `partially_preserved`，不要死锁 `fully_preserved`
-
----
-
-## 五、画外声隔离（P0-24，P0-22）
-
-**画外声源动作（如门外敲门）严禁写进正文**，只能进 `overall_soundscape`：
-
-```
-# 错误
-[Shot 1] Someone knocks three times on the far side of the door.
-
-# 正确
-# detailed_description 正文：写门内主角被迫反应（抬头、看向门方向）
-# overall_soundscape：three knocks on the steel door, muffled through the frame.
-```
-
-**画外音台词公式（官方固定，不可改写）**：
-```
-<Subject 1> says in an off-screen voiceover: <d>[Chinese] 台词</d>, lips remain completely closed.
-```
-
-缺 `lips remain completely closed` 会导致画内角色张嘴。
-
----
-
-## 六、高危禁区（P0-13，P0-25，P0-33）
-
-| 禁止动作 | 后果 | 替代写法 |
-|---|---|---|
-| `steps out through the door` / 穿过门洞 | 人物 alpha 半透明融化蒸发 | 写「停在门内扶门」或「门自己关上，人不入画」 |
-| `crouches on his heels`（全蹲） + 窄缝穿物 | 渲染卡死 76% 或成片冻帧 | 改为「单膝跪」或「弯腰（半蹲）」 |
-| 段内同一人物同框两次 | 一左一右两个相同人物 | 段内不重复同一人物；走位必须写依托物 |
-
----
-
-## 七、段末定格句（P0-18）
-
-每段最后一镜必须有 1 秒定格：
-
-```
-the shot holds on her frozen expression for one second.
-```
-
-缺定格句导致尾帧截不出、段缝跳帧。
-
----
-
-## 八、09 通用格式的映射与差异
-
-| 09 通用 | H3 模式调整 |
-|---|---|
-| 视频提示词八段顺序 | 改为六段式字段（subject_definitions / summary / retention_analysis / detailed_description / overall_soundscape / non_diegetic_music），顺序固定 |
-| 分镜图提示词（两块式第一块） | 保留，用于生成首帧参考图（Ref2VA 图槽里挂的就是这些图） |
-| 时间码从 0 起算 | H3 段内不用秒数，用镜号 `[Shot 1]` / `[Shot N] At MM:SS.mmm` |
-| 自包含原则 | 完全保留，每段必须可单独投喂 |
-| 参考资产写法 | 改为 `Picture N`（图槽编号），格式：`<Subject N> is ... in Picture N` |
-
----
-
-## 九、H1–H36 机检核心条目（必查项）
-
-| 组 | 条目 | 级别 | 要点 |
-|---|---|---|---|
-| H1 | 字段完整与六段顺序 | FAIL | 六段缺一或错序即失败 |
-| H3 | 时长 4–15s | FAIL | 超出截断或崩 |
-| H4 | 正文全英文 | FAIL | `<d>` 外有中文即 FAIL |
-| H5 | 参考图 ≤9 张 | FAIL | 超出静默丢弃 |
-| H9 | 画外音公式 + 闭口证据 | FAIL | 缺 `lips remain completely closed` |
-| H13 | 词根清洗 | FAIL | 否定词/元描述词/声音硬根残留 |
-| H14 | 画幅全片一致 | FAIL | `auto` 或段间混用画幅 |
-| H23 | 单镜 ≤100 词 | FAIL | 超 100 词丢指令 |
-| H27 | 末镜定格 | WARN | 缺定格句尾帧截不出 |
-| H29 | 禁穿门 | WARN | 穿门融化 |
-| H30 | 同框防分身 | WARN | 同框最多两人 |
-| H31 | 门窗状态锁 + 画外敲门 | WARN | 画外动作污染正文 |
-| H33 | 物理死锁禁区 | WARN | 全蹲 + 窄缝卡死 76% |
-| H34 | 跨段图槽一致性 | FAIL | 某段省图导致槽位错位 |
-| H35 | 氛围层缺失 | WARN | 光位/空气介质/前景景深缺两类以上 |
-| H36 | 图槽越界 | FAIL | 正文 `Picture N` 超出实际传图数 |
-
-**机检命令（本地部署 `forest-laoli-h3`）**：
 ```bash
-python scripts/h3_lint.py 稿子.md --duration 12
-python scripts/h3_lint.py 稿子.md --duration 12 --aspect 16:9
-python scripts/h3_lint.py 清单.json --json
+python scripts/h3_lint.py 稿.md --duration 12            # 单段/多段合稿自动切段
+python scripts/h3_lint.py 稿.md --duration 12 --aspect 16:9
+python scripts/h3_lint.py 清单.json --json               # 清单模式，图槽越界 H36
 ```
+FAIL 必须清零；WARN 逐条处置记 `_meta.md`。无 python 环境→13 速查表人工对照+标"未经机检"（10/qc07）。
 
----
+| 码 | 检查 | 码 | 检查 |
+|---|---|---|---|
+| H1–H3 字段集/六段序；时间戳递增<时长；4–15s | FAIL | H20–H22 台词密度65–98%；回合制换嘴；道具接地 | WARN |
+| H4–H7 全英+`<d>`标签；定义≤9先定后引；保留度合法；(Sx)序 | FAIL/WARN | H23–H25 词数>75WARN>100FAIL；维持句；单镜过薄<35词 | FAIL/WARN |
+| H8–H12 栏名【】/@/坐标FAIL；画外声公式；声音分层；首现语气；首镜具名 | FAIL/WARN | H26–H28 同性别声反差；定格句；尺度膨胀 | WARN |
+| H13–H14 词根清洗；画幅全片一致 | FAIL/WARN | H29–H31 穿门融化；同框分身；门窗锁+画外敲门污染 | WARN |
+| H15–H19 推拉刻度；禁用运镜；运镜×景别矛盾；连续同运镜；位移+变焦同镜 | FAIL/WARN | H32–H33 依托物跳变；高危死锁(全蹲+窄缝穿物) | WARN |
+| H34 跨段图槽类型错位 | FAIL | H35 氛围层缺失(光位/介质/前景缺2类) | WARN |
+| H36 图槽越界(正文最大 N > images 数) | FAIL | — 全表细则 → `references/h3/h3-constraints-qc.md` | |
 
-## 十、生成前自检（MiniMaxH3 专项）
+## 五、references/h3/ 加载协议（按需，禁止整读）
 
-- [ ] checkpoint 已选：`model_checkpoint: H3-Base-Ref2VA`（有参考图）或 `H3-Base-FL2VA`
-- [ ] 六段字段完整，顺序正确
-- [ ] 正文（`<d>` 外）全英文
-- [ ] 参考图 ≤9 张，每张在 `subject_definitions` 有定义
-- [ ] 图槽全片顺序固定，每段全挂，无省图
-- [ ] 单镜词数 45–70（≤100 为底线）
-- [ ] 五遍词根清洗完成（否定/元描述/镜头术语/情绪结论/声音硬根）
-- [ ] 画外声源动作只在 `overall_soundscape`，正文无画外动作
-- [ ] 画外台词带 `lips remain completely closed`
-- [ ] 双人对话写越轴不变式
-- [ ] 段末有 1 秒定格句
-- [ ] 未开门段所有镜行末尾：`the closed door stays shut`
-- [ ] 画幅全片一致，不写 `auto`
-- [ ] `non_diegetic_music` 无 BGM 写 `N/A`
-- [ ] 氛围层六件套：光位 + 光质 + 色温 + 空气介质 + 前景景深 + 情绪定义
+| 层 | 文件 | 何时 |
+|---|---|---|
+| **必载** | checklist.md（62 项出稿清单）/ h3-format.md（三字段六段式规格）/ h3-lexicon-cleanup.md（词根清洗） | 每次出 H3 稿 |
+| 按需 | spatial-anchor-and-hold（站位/门窗/分身）· atmosphere-and-light（氛围六件套）· camera-four-axis-h3 · dialogue-density · delivery（剥壳投喂包）· gates（P0/P1/P2）· pipeline · acting-facs/recipes/listen | 对应症状/阶段 |
+| 排障才读 | diagnose.md（D01–D50+卡死四维排查）· examples · script-layer · asset-layer · h3-shot-grammar · h3-constraints-qc | 片子崩/卡/核对 |
 
-> 格式层自检（两块式、时间码、自包含）见 `09_视频提示词格式规范.md` 第七节。
-> 更完整的 H3 规则与 29 个用例见 `forest-laoli-h3 v2.1.1`。
+> 上游包 `forest-laoli-h3@2.1.1` 已整包内化（见 CHANGELOG v4.0.0"版本元数据"与 `h3/UPSTREAM_CHANGELOG.md`）。
+> 改本文件/投喂稿后必跑 `python scripts/tests/run_tests.py`（29 用例回归，已验证通过）。
+> `scripts/tests/check_docs.py` 假定上游包原始目录布局，本技能布局下路径不适用——h3/ 与 13 的条目一致性
+> 由人工对照 `h3-constraints-qc.md` 保证，勿直接运行。
