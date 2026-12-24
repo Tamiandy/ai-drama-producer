@@ -13,7 +13,7 @@ whenToUse: >
   生图或视频提示词、指令文件、交付包，或要求整理/归档项目文件时。
   仅聊创作理论、平台资讯而不落到项目文件时不用。
 user-invocable: true
-version: 4.4.0
+version: 4.5.0
 source: https://github.com/Tamiandy/ai-drama-producer
 source_tracking: true
 ---

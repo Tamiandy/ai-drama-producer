@@ -73,6 +73,20 @@ FAIL 必须清零；WARN 逐条处置记 `_meta.md`。无 python 环境→13 速
 | 排障才读 | diagnose.md（D01–D50+卡死四维排查）· examples · script-layer · asset-layer · h3-shot-grammar · h3-constraints-qc | 片子崩/卡/核对 |
 
 > 上游包 `forest-laoli-h3@2.1.1` 已整包内化（见 CHANGELOG v4.0.0"版本元数据"与 `h3/UPSTREAM_CHANGELOG.md`）。
-> 改本文件/投喂稿后必跑 `python scripts/tests/run_tests.py`（29 用例回归，已验证通过）。
-> `scripts/tests/check_docs.py` 假定上游包原始目录布局，本技能布局下路径不适用——h3/ 与 13 的条目一致性
-> 由人工对照 `h3-constraints-qc.md` 保证，勿直接运行。
+> 改本文件/投喂稿后必跑 `python scripts/tests/run_tests.py`（29 用例回归）与 `python scripts/tests/check_docs.py`（已适配 h3/ 布局，可直接运行）。
+
+## 六、producer 11 字段字典汇总（供 `10` §三缺口检查直读；值均出自本文件与 h3/ 已核实细则）
+
+| 字段 | 已核实值（Ref2VA 主模式，其它模式注差异） |
+|---|---|
+| `segment_duration` | **4–15s**（可选档 4/5/8/10/12/15，与 `duration_seconds` 一致；按情绪节拍 4–15s） |
+| `ref_image_max` | **≤9 张**（Ref2VA；全片图槽一次钉死，每段全挂不省图） |
+| `ref_video_max` | **≤3 段**（Ref2VA；每段 2–15s 且总时长 ≤15s） |
+| `ref_audio_max` | **≤3 段**（Ref2VA；音频参考必须搭配挂图/视频） |
+| `ref_total_max` | **≤12 项**（Ref2VA 合计上限） |
+| `cut_phrase_table` | `the camera cuts to` / `the shot cuts to` / `transitions to` / `changes to` / `switches to`（仅此 5 个官方短语；首镜无时间戳，后续 `[Shot N] At mm:ss.mmm` 严格递增且 < 段时长） |
+| `token_budget` | 单镜正文 **≤70 词**（>75 WARN、>100 FAIL，H23–H25）；台词密度按 H20–H21 规则（细则 `h3/dialogue-density`） |
+| `body_lang` | **英文正文**（仅 `<d>[Chinese] …</d>` 内台词保留中文，语言标签 `[Chinese]` 必带） |
+| `audio_mode` | 音画分离三/六字段：台词在 detailed_description 的 `<d>`；环境/动作声归 `overall_soundscape`；BGM 归 `non_diegetic_music`；画外音固定公式见 §一.10 |
+| `first_last_frame` | 支持首帧/首尾帧相关模式（checkpoint `H3-Base-FL2VA`、模式 `FL2VA` / `L2VA`；具体提交槽位以平台接口为准） |
+| `edit_mode_risk` | 吃图不吃复杂否定（否定词被丢弃、词根被渲染→禁负面词）；图槽顺序全局固定（省图错位 H34/越界 H36）；穿门融化（H29）；一镜一人最多两人同框（H30）；参考继承非像素锁定 |

@@ -6,7 +6,7 @@
 
 ## 📦 版本信息
 
-- 版本：**4.4.0**
+- 版本：**4.5.0**
 - 更新日期：2026-12-24
 - 变更记录：[CHANGELOG.md](./CHANGELOG.md)
 - 来源追踪：`SKILL.md` frontmatter `source` 字段（旧 `source.json` 已废弃并入 CHANGELOG）

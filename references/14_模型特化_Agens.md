@@ -1,32 +1,87 @@
-# 模型特化_Agens（video 2.5 Flash / 2.5 · 槽位文件）
+# 模型特化_Agens（video 2.5 Flash / 2.5）
 
-> 本文件是 `06` 的模型特化补充，适用 `target_model: agens-2.5f / agens-2.5`。
-> 首版为**骨架**：全部字段 `待补充`，由 advisor〈模型说明文档〉采集经用户确认后填充，
-> 或人工供给（`REF_模型资料_agens_{date}.md`）按 10 缺口协议顶槽。
-> 在核心字段（segment_duration / ref_image_max / cut_phrase_table / body_lang）补齐前，
-> **环节六对本模型阻断**（10§三.3），不得凭通用层猜测生成投喂稿。
+> 本文件是 `06` 的模型特化补充，适用 `target_model: agens-2.5f / agens-2.5`。与 `06` 通用八段冲突时本文件优先（06§八）。
+> 字段来源（2026-12-24 advisor 核验填充）：
+> ① 官方《Agnes Video 2.5 提示词模板指南》v1.0 · 2026-09-08（https://ycntllilb800.feishu.cn/docx/IhGHd7g07o57ucxptgacmqv8nQg ，advisor `references/06` 已完整内化）；
+> ② Pavo CLI 官方包文档 v1.0.0（Pavo 与 Agens 同源，用户确认 2026-12-23；包内 `skills/pavo-cli/` 原文，只读未执行安装）。
+> 状态说明：官方指南未公开「最大时长档」与「素材数量上限」具体数字，Pavo 文档规定此类上限由运行时接口动态返回（§五）。
+> 本表给出**官方已核安全可用区间**（保守不超界）供立即投产；超出安全区间前先跑 §五只读命令查实上限。
 
-## 一、模型定位（待补充）
+## 一、模型定位与字典字段（11 字段对齐 `10` §一）
 
-| 字段 | Agens video 2.5 Flash | Agens video 2.5 | 状态 |
+| 字段 | Agens video 2.5（agens-2.5） | Agens video 2.5 Flash（agens-2.5f） | 状态 |
 |---|---|---|---|
-| segment_duration | 待补充 | 待补充 | ← advisor |
-| ref_image_max / 参考形态 | 待补充 | 待补充 | ← advisor |
-| body_lang | 待补充 | 待补充 | ← advisor |
-| cut_phrase_table | 待补充 | 待补充 | ← advisor |
-| token_budget | 待补充 | 待补充 | ← advisor |
-| audio_mode | 待补充 | 待补充 | ← advisor |
-| edit_mode_risk | 待补充 | 待补充 | ← advisor |
+| `segment_duration` | **6–12s（官方案例已核安全区间：6/8/10/12s）**；超 12s 先跑 §五命令核上限 | 沿用 2.5 词表规范，**6–12s 安全区间**（Flash 具体档位以界面/接口实时返回为准） | 安全区间已核 / 更大上限待运行时查 |
+| `ref_image_max` / 参考形态 | **≥2 张（官方案例已核同传 2 图）**；支持人物/物体/场景/首尾帧关键帧/风格/构图/故事版 7 类图片用途；更大上限待查 | 参考体系同 2.5（≥2 张安全），槽位上限以界面返回为准 | 安全值已核 |
+| `ref_video_max` / `ref_audio_max` / `ref_total_max` | 案例已核同传 **1 段参考视频 + 1 段参考音频**（另与 2 图混传安全）；更大上限待查 | 同 2.5 安全保守值（更大上限待查） | 安全值已核 |
+| `cut_phrase_table` | 已核：`切到{目标景别}，之前的{角色}…` / `切入{机位}{景别}` / `切到平视双人中景` / 跨 shot 台词 **`（接上个 shot 继续说）`** / 一镜到底写 `不要切镜`（完整表见 §三） | 沿用 2.5 词表（Flash 实测差异回填 KB） | ✅ 已核 |
+| `token_budget` | 官方未给硬字数上限；硬约束：**台词长短与镜头秒数对齐（3 秒 shot 不塞一大段台词）** | 同 2.5 | ✅ 已核约束 |
+| `body_lang` | **中文提示词** + `@图片N` / `@视频N` / `@音频N`（同类素材按上传顺序各自编号）；禁 BGM 写 `非叙事性音乐：N/A` 或 `"non_diegetic_music": N/A` | 同 2.5 | ✅ 已核 |
+| `audio_mode` | **音画同出**（对白/画外音/唱词口型同步/音效/BGM）；音频四角色：音频复刻（附完整歌词原文）/ 音色旋律参考+对口型 / 纯背景音不对口型 / 音频部分复用 | 同 2.5 体系（界面实测为准） | ✅ 已核 |
+| `first_last_frame` | 支持首帧/尾帧（必须写明「首帧」或「尾帧」）；**双图（首+尾帧）不自动加切镜，只补两帧间动作、光影、声音** | 同 2.5 规则 | ✅ 已核 |
+| `edit_mode_risk` | 支持「视频编辑」标签局部增删改。五大风险：①一镜到底与分镜混写 ②切镜不点主体导致换人 ③长台词超镜头秒数口型错位 ④未写继承排除导致串原片背景/人/音频 ⑤想要音乐又写不要 BGM | 同 2.5 | ✅ 已核 |
 
-## 二、已知来源（固定采集路径）
+## 二、与 producer 资产账本对接（@ 编号映射）
 
-- **Pavo（app.pavo-ai.cn）与 Agens 同源（用户确认，2026-12-23）**：Pavo CLI 包（cos-aigc-default.agnes-ai.cn，
-  10§四.5 安装路径）内 SKILL/文档即该模型的"接入即得"权威来源，优先从中顶槽；
-- 其余字段（版本差异、政策红线类）走搜索引擎定位官方说明+双源交叉（10§三），单源标 `待核实`。
+- Agnes 提示词认 `@图片N`（图片按上传顺序各自编号）、`@视频N`、`@音频N`（官方 5 个完整案例一致口径）。
+- 在【参考素材说明】把 producer 账本 `@登记名` 映射到槽位：
+  `@图片1（对应 @R1_小狸三视图）作为人物参考，锁定……` —— 既符合模型读法又保留资产溯源。
 
-## 三、通用层兜底（字段空缺期间已核实部分的替代策略）
+## 三、视频提示词正文格式（三段公式，替代 `06` 通用八段标签）
 
-- 格式层继续执行 09（两块式/八段/时间码/自包含）；
-- 切镜表述：词表未建 → 按 06 禁止项现行版（无切镜词、新块+时间码）并在手册 `_meta.md` 记
-  "cut_phrase_table 缺失，采用保守表述"；
-- 台词/口型/风格引用按 05 通用层。
+> 分镜图仍按两块式的**块 1**（首帧 0s + 关键帧）产出；本格式用于**块 2 视频提示词正文**。
+
+```text
+【参考素材说明】（无素材可跳过或写“无参考素材（纯文字生成视频）”）
+@图片1 作为 [人物参考/场景参考/首帧]，锁定……（五官/发型/服装/环境特征）；只参考……不继承……。
+@视频1 作为 [动作参考/运镜参考]，锁定……；只参考动作与运镜，不保留原视频人物、文字和原始音频。
+@音频1 作为 [音色/节奏参考]，保留……（人声复刻时附完整歌词原文：“…”）。
+
+【核心创意】
+XX秒，XX:XX（如16:9）横版/竖版。[主体]（@图片1）在[地点][核心事件]。[题材/风格]，[运镜方式]。
+（style_anchor 视觉风格融入核心创意的「风格」与画面过程光影中；遵循 Agnes「具体 > 抽象」写可见画面）
+
+【画面过程描述】
+0–X秒 正向：[景别]，[主体] [具体动作]，[环境/光影]，[音效]。反向：不要[…]；不要[…]。
+X–X秒 正向：切到[目标景别]，之前的[角色名]（@图片1） [动作]，说：“[台词原文]”。[运镜]。反向：不要[…]。
+（多镜按时间区间连续分段；若走一镜到底则写一整段连续情节且不加「镜头 N」/ 多段分镜结构）
+
+▍视角约束 / ▍连续性约束：……
+▍声音：……。不要人声、对白、歌词和旁白。（不需要BGM时写：非叙事性音乐：N/A，不要额外添加背景音乐）
+```
+
+### 切镜与声音短语速查（`cut_phrase_table` 细表）
+- 景别：远景 / 大全景 / 全景 / 中远景 / 中全景 / 中景 / 中近景 / 近景 / 特写。
+- 运镜：推进、后退（拉远）、横移、环绕、固定、跟拍（侧向跟拍）、航拍、慢动作、一镜到底。
+- 跨 shot 台词：`3–6 秒：女子开始说：“今晚的海面……” 6–9 秒：（接上个 shot 继续说）“……好像藏着什么。”`
+- 画外音转画内：`一个男人的画外音响起：“…”随后切到男人的面部近景，他是画外音的主人，他继续说道：“…”`
+- 画内文字：写文字原文（`海报标题：“夏日上新”`）；不要文字写 `不要生成可读文字`。
+
+## 四、Pavo 提交映射注意（已接入 Pavo CLI 工具模式时）
+
+- **首尾帧模式（`mode: 1st_frame_to_video`）**：`images` 数组**第 1 张=首帧、第 2 张=尾帧**（顺序锁死，不能传 `--last-frame` 或改 `role`）；**首尾帧模式不传 `creative_prompt_json`**，只传非空 `prompt` 文字。
+- **多模态参考（`mode: omni_to_video`）**：参考素材用 `images`/`videos`/`audios` + `creative_prompt_json`（`[{type:"image",url:...,source_index:...},{type:"text",content:...}]`）——`@图片N` 的顺序必须与 `creative_prompt_json` 里素材块的出现顺序严格一致。
+- 全能视频模式的**音频参考必须搭配图片或视频**（不能只有文字+音频）。
+- 分辨率传代码（`sd`/`hd` 等，映射查模型 `resolution_label_mappings`），不要写展示标签 `1K`；音轨开关在 `settings.generateAudio`（普通生成 CLI 用 `--sound true/false`）。
+
+## 五、platform 侧字典（Pavo 已核 6 字段）与动态查上限/询价命令
+
+| 字段 | Pavo 平台已核值（来源：官方包 `1.0.0` 文档） |
+|---|---|
+| `entry_form` | **CLI（`pavo` 二进制）+ Web 画布**（普通生成命令与画布节点/工作流命令分离） |
+| `node_slot_max` | 工作流并发调度 `--concurrency` 范围 **1–4**（已核）；画布总节点数上限文档未公开 |
+| `upload_formats` / 上传上限 | 普通生成只收图片/视频/音频（`--purpose chat_attachment`）：**图片 ≤30,000,000 字节（约28.61MiB）、视频 ≤2 GiB、音频 ≤500 MiB**（文档 ≤10 MiB 仅 Agent 任务支持 txt/md/doc/docx）；画布默认上传上限 500 MiB。接受本地文件、HTTPS URL 或 `pavo_asset://` 引用 |
+| `batch_api` | 支持工作流多步调度（`workflow run --concurrency 1–4`，自动依赖/环检测/断点恢复不重复提交）；单图批数量受模型 `max_batch_images` 约束；**每次新任务必须唯一 `operation_id`（本地拒绝同 ID 重提防重复扣费）**；提交前必跑 `generation validate` 预检（只校验不提交不扣费） |
+| `asset_naming_support` | 支持资产短 ID（`asset-…` / `asset_ref`）与 `pavo_asset://`；画布引用靠节点 `source`+`sourceRoles`+连线；提示词内绑定主要靠 `creative_prompt_json` 顺序，**不能只靠文件名** |
+| `docs_source` | 官方 CLI 页 `https://app.pavo-ai.cn/cli` / 包内 `skills/pavo-cli/`（版本 1.0.0） |
+
+**只读查上限 / 预检 / 询价（已装并已登录 `pavo` CLI 时可代跑；未装则提示用户接入，不自行安装）**：
+```bash
+pavo model list --type video                                           # 查 model_code（勿用 UI 展示名）
+pavo model show --type video --model MODEL_CODE                        # 画布目录：capability_spec/constraints 时长与素材上限
+pavo generation models --mode generate_video --refresh                 # 普通生成在线目录（--refresh 强制刷新10分钟缓存）
+pavo generation capability --model MODEL_CODE --refresh                # 普通生成单模型能力上限
+pavo generation estimate --input-json price.json                       # 只询价不生成：返回 data.required_credits（喂任务确认卡预计消耗）
+```
+> 注意：`pavo` 查到的**本次已核实最大时长/槽位上限**可写回 `KB_模型_agens_{日期}` 顶槽（保留 `10` §三「特化已核实优先、冲突报用户裁决」）。
+> 超时恢复一律用原 `operation_id` 执行 `pavo generation resume`，**绝不直接重提新任务**。
