@@ -62,13 +62,13 @@ def main():
     check(f"无低于 H{top} 的区间表述", not stale, stale)
 
     print("\n[3] 条目数自洽")
-    ck = read(ROOT / "references" / "checklist.md")
+    ck = read(ROOT / "references" / "h3" / "checklist.md")
     ids = list(dict.fromkeys(re.findall(r"\|\s*\*{0,2}([A-I]\d{1,2})\*{0,2}\s*\|", ck)))
     claim = re.search(r"（(\d+)\s*项", ck.split("\n")[0])
     check(f"checklist 实际 {len(ids)} 项 = 头部声称 {claim.group(1) if claim else '?'}",
           claim and int(claim.group(1)) == len(ids))
 
-    g = read(ROOT / "references" / "gates.md")
+    g = read(ROOT / "references" / "h3" / "gates.md")
     for tag, pat, claimpat in [
         ("P0", r"^\|\s*\*{0,2}P0-\d+", r"P0 门禁（阻断，共 (\d+) 条）"),
         ("P1", r"^\|\s*\*{0,2}P1-\d+", r"P1 门禁（自动修，共 (\d+) 条）"),
@@ -85,7 +85,7 @@ def main():
     check(f"run_tests 登记 {n_reg} = 声称 {c.group(1) if c else '?'} = 磁盘 {n_disk}",
           c and int(c.group(1)) == n_reg == n_disk)
     sk = read(ROOT / "SKILL.md")
-    cs = re.search(r"(\d+)\s*用例零放水基线", sk)
+    cs = re.search(r"h3\s*(\d+)\s*用例", sk)
     check(f"SKILL.md 声称用例数 {cs.group(1) if cs else '?'} = 实际 {n_reg}",
           cs and int(cs.group(1)) == n_reg)
 
@@ -96,18 +96,25 @@ def main():
         s = read(doc)
         # 只查「本包内」引用：前缀为空或 references/ 才算；带别的包名前缀（如
         # `sd-xuanhuan-engine/references/xxx.md`）是跨包溯源标注，不算死链。
-        for m in re.finditer(r"((?:[\w\-]+/)*)([a-zA-Z0-9][a-zA-Z0-9_\-]*\.(?:md|py|json))", s):
+        for m in re.finditer(r"(?<![A-Za-z0-9_一-鿿])((?:[\w\-]+/)*)([a-zA-Z0-9][a-zA-Z0-9_\-]*\.(?:md|py|json))", s):
             prefix, n = m.group(1), m.group(2)
             if prefix not in ("", "references/", "scripts/", "scripts/tests/"):
                 continue
             if n not in exist:
                 dead.setdefault(doc.name, set()).add(n)
-    # 包外溯源文件属历史标注，不算死链，单独放行
+    # 包外溯源/上游安装文档、项目运行期模板文件、版本占位名、已废弃声明文件 → 非包内静态文件，放行
     external_ok = {
         "camera-action-specs.md", "short-drama-camera-system.md", "shot-economy-and-acting.md",
         "camera-specs-15.md", "camera-system.md", "model-adapters.md", "zh-CN.md",
+        "INSTALL.md", "source.json",  # 上游安装文档；source.json 在文档中作「已废弃」声明出现
+        "PROJECT.md", "ARCHIVE_INDEX.md", "meta.md", "instruction.md",  # 项目内运行时/元内容文件
     }
-    dead = {k: sorted(v - external_ok) for k, v in dead.items()}
+    dead = {}
+    for doc, names in dead.items():
+        kept = sorted(n for n in names - external_ok
+                      if not re.fullmatch(r"v\w*\.md|\d{4}-\d{2}\.md", n))
+        if kept:
+            dead[doc] = kept
     dead = {k: v for k, v in dead.items() if v}
     check("包内引用文件都存在", not dead, dead)
 

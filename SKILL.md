@@ -6,12 +6,14 @@ description: >
   全部时效情报（平台政策、模型文档、题材热度、激励赛事等）由前置可选技能
   ai-drama-advisor 供给。当用户提到项目路径、环节进度、提示词生成、文件整理、
   画布手册、分镜、剧本、交付时使用此技能。
+  Do NOT use for: 平台资讯/政策/模型手册采集（归 ai-drama-advisor）；纯代码调试或 PR review；
+  未经上游确认的多集并行批量生产。
 whenToUse: >
   用户给出 AI 漫剧项目根目录、问七环节进度、要求产出/检查剧本、分镜、
   生图或视频提示词、指令文件、交付包，或要求整理/归档项目文件时。
   仅聊创作理论、平台资讯而不落到项目文件时不用。
 user-invocable: true
-version: 4.1.0
+version: 4.4.0
 source: https://github.com/Tamiandy/ai-drama-producer
 source_tracking: true
 ---
@@ -27,8 +29,10 @@ source_tracking: true
 - **写项目文件**：建议用户把项目根目录加入宿主"工作目录"白名单（Chatbox：工作模式面板 →
   扩展 → 工作目录）；未授权路径走宿主逐路径审批，不绕过。
 - **Python 降级**：机检脚本需要本机 Python。先探测 `python` / `python3` 各一次；都不可用
-  （如 Chatbox 沙箱不预装 Python）→ 按 `references/h3/checklist.md` 的 H1–H36 逐项人工核查
-  代替 `scripts/h3_lint.py`，并在 CHK_ 报告标注"机检人工降级"。
+  （如 Chatbox 沙箱不预装 Python）→ H3 提示词按 `references/h3/checklist.md` 的 H1–H36 人工核查
+  代替 `scripts/h3_lint.py`（标注"机检人工降级"）；段落架构与禁词按
+  `references/layout/输出文件段落架构.md` §三.2 用宿主文本搜索正则逐项查（标注"layout 人工降级"）；
+  状态读写降级为直接读写 PROJECT.md 环节状态表，但**仍只能写四态枚举**。
 - **技能只读与更新**：技能自身文件运行期只读（§5）；技能升级 = 整目录替换后重启宿主，
   使技能目录缓存重建。
 
@@ -36,8 +40,9 @@ source_tracking: true
 
 1. **确认根目录与项目。** 未指定则问"根目录在哪个路径？"，不猜测。列出
    `Projects/PROJECT_*.md`；仅一个则直接用，多个则问处理哪个。
-2. **读取 `PROJECT_{项目名称}.md`。** 首节全量配置表（字段｜值｜来源｜生效时点）
-   是项目状态的唯一载体；环节状态表 ≤60 行。
+2. **读取 `PROJECT_{项目名称}.md` 并跑状态脚本。** 首节全量配置表（字段｜值｜来源｜生效时点）
+   是项目配置的唯一载体。环节进度、断点位置、下一环节**优先跑** `python scripts/project_status.py
+   --project-dir <根目录>`（Script-First：不手工推状态；Python 不可用才按 §1.2 降级读状态表）。
 3. **断点续作判定。** 检测到上下文压缩或新会话接管时：只读 PROJECT.md + 当前环节
    `_instruction.md` 恢复工作态，禁止回读全部历史产物。
 4. **探测顾问产出。** 检查 `91_知识库/INDEX.md` 与最新 `KB_*` 日期，写入
@@ -62,10 +67,21 @@ source_tracking: true
 指令文件。命名、归属、归档的细则唯一来源：`references/07_文件命名与归属规范.md`、
 `references/08_版本与历史归档管理.md`。
 
-### 1.2 环节状态推进
+### 1.2 环节状态推进（状态枚举唯一来源 = 本节 + `scripts/project_status.py`）
 
-环节状态：待开始 / 进行中 / 待确认 / 已确认。**Agent 永不代替创作者标记"已确认"**。
-上游未确认时，下游 `_instruction.md` 可预生成但标"前置未确认，暂不执行"。
+| 枚举值（四态，闭集） | 写入形态 | 含义 |
+|---|---|---|
+| `待开始` | `⏸ 待开始` | 未开工（含上游未确认阻塞） |
+| `进行中` | `🔄 进行中` | 正在生成，尚无通过机检的待审主版 |
+| `待确认` | `🟡 待确认` | 新版已落盘且 layout FAIL=0，等创作者确认 |
+| `已确认` | `✅ 已确认` | **仅创作者本人**确认后标记 |
+
+- 禁止第五态：「就绪」「有问题」「等待前置」都不是状态值；⚠️ 只作可叠加异常徽标。
+- **状态读写只走脚本**：`python scripts/project_status.py --project-dir <根> [--mark 环节 状态 --main-version 文件]`。
+  标「已确认」脚本强制要求 `--creator-confirmed`；每次写入自动备份 `.bak` 并打系统真实时间。
+  无 Python 降级时也只准写上述四态纯文字（不带自造图标）。
+- **状态表健康检查**：`project_status.py --project-dir <根> --check`（七环节齐全且全为标准四态，否则退出码 4 阻断）。
+- 上游未确认时，下游 `_instruction.md` 可预生成但标"前置未确认，暂不执行"。
 
 ## 2. 顾问边界与转介（本技能不联网）
 
@@ -99,10 +115,37 @@ source_tracking: true
 `agens-2.5f / agens-2.5` → `references/14_模型特化_Agens.md`；新模型 → 空号占位 `references/15_模型特化_待补充.md`（规约见 `references/10_执行与工具接口.md`§二）。生图侧 → `references/11_模型特化_生图.md`。
 
 > **编号规约（v4.0.0 起）**：references 从 01 连续编号；**模型特化文件固定占末五位**（当前 11–15），
-> 其中生图特化（11）列于其余视频特化之前；qc/ 与 h3/ 为子目录不受编号影响。
+> 其中生图特化（11）列于其余视频特化之前；qc/、h3/、layout/ 为子目录不受编号影响。
 > **速记解析（全库文件内部引用按此展开，文件名以本表与 §7 为准）**：`NN§X` →
 > `references/NN_*.md` 第 X 节；`qc/NN` → `references/qc/NN_*.md`；`h3-yyy` / `checklist` 等裸名 →
-> `references/h3/yyy.md`；`knowledge/xxx` → `knowledge/xxx.md`。
+> `references/h3/yyy.md`；`段落架构` → `references/layout/输出文件段落架构.md`；`knowledge/xxx` → `knowledge/xxx.md`。
+
+**全环节通用必载（v4.2.0 起，v4.3.0 加机器门禁）**：任何 OUT_ 产物落盘前必须按
+`references/layout/输出文件段落架构.md` 执行——§一通用铁律 + 对应文件类型段落骨架 +
+`python scripts/check_layout.py <文件>` **FAIL=0**（§三门禁）；
+项目自定义骨架须在 PROJECT.md 声明并给出 `--layout-override` JSON，否则一律按默认骨架。
+
+### 3.1 环节门控卡（每环节固定四段：前置 / 产出 / 门禁 / 完成）
+
+| 环节 | 前置 Preflight | 产出 OUT_ 类型 | 落盘门禁（全过才放行） | 完成后固定动作 |
+|---|---|---|---|---|
+| 一 | 根目录与项目已确认；KB 探测已记 | 分集大纲 | layout dagang FAIL=0 | 脚本 `--mark 一 待确认 --main-version …` → `_meta` 一行 |
+| 二 | 环节一 `已确认`；`01` 已读 | 分集剧本 | layout juben FAIL=0（台词逐字保真） | 同上改 `--mark 二` |
+| 三 | 环节二 `已确认`；`knowledge/画风底词库.md` 已查 | 风格定调/设定稿 | layout 自检+§三确认卡（3 方案→1 定调） | 配置卡确认 style_profile/style_key/style_anchor → `--mark 三` |
+| 四 | `style_anchor` 已定；画布槽位预算已核 | 角色/场景/道具/穿搭锚定 | layout role/scene/prop/outfit FAIL=0（末章 EN 对照齐） | `--mark 四`（三/四共用 `02_` 目录） |
+| 五 | 环节二、四 `已确认`；镜头数与时长已核 | 分镜脚本 | layout fenjing FAIL=0 + qc/05 评分达标 | `--mark 五` |
+| 六 | 环节五 `已确认`；缺口检查过；模型特化已读 | 画布操作手册 | layout manual FAIL=0 + `06` 八段时间码自包含 + H3 项目 `h3_lint` FAIL=0 | `--mark 六` |
+| 七 | 前六环 `已确认` | 交付清单（每集一份） | `check_layout.py --project-dir <根>` 全项目 FAIL=0 | 出交付清单 → `--mark 七`（创作者确认后闭环） |
+
+**前置 Preflight 脚本门禁（开工前必跑）**：上表「前置 Preflight」不靠肉眼判断——先执行
+`python scripts/project_status.py --project-dir <根> --preflight <环节>`，退出码 0 才进入生成；
+退出码 4（前置环节未「已确认」）→ 直接报下方「前置未过」话术并停下。创作者明确说「跳级先出草稿」时
+才加 `--creator-override`（且产物只进草稿，状态仍为「待确认」，不覆盖已确认产物）。
+
+**统一报错话术（命中即照此格式报，不自造说法）**：
+- 前置未过：`❌ 第{N}环前置未满足：第{M}环当前状态为「{状态}」（要求「已确认」）。请先完成并确认第{M}环，或明确回复「跳级预生成」。`
+- layout FAIL：`❌ 段落架构/正文白名单机检未过（FAIL={n}）。未落正式版；正在按 {code} 项修正正文（过程改动已记 _meta.md），修到 FAIL=0 再交你确认。`
+- 剧本混入非三行：`❌ 剧本正文含 {k} 处非三类行（解释段/状态说明/素材表），已剔除；日期与修订记录已移入 {环节号}_{项目}_meta.md。`
 
 ## 4. 配置项字段定义（唯一来源：本节；项目取值唯一载体：PROJECT.md 首节）
 
@@ -126,6 +169,8 @@ source_tracking: true
 | `reference_asset_scheme` | 编号前缀，默认 `R` | 环节四 | R# 为项目内账本主键；画布引用走 @登记名 |
 | `pass_threshold` | 0–10 | 评分 | 默认 9.0（环节三 8.5） |
 | `legacy_structure` | true/false | 全局 | 旧 input/output 结构标记 |
+| `layout_override` | JSON 路径 / 无(默认) | 全局 | 项目自定义段落骨架映射（传给 `check_layout.py --layout-override`；只覆盖骨架，禁词门不豁免） |
+| `stage_deps` | JSON 路径 / 默认线性依赖图 | 全局 | 自定义七环节 `depends_on`（传给 `project_status.py --deps`；有环即被脚本拒绝） |
 | `advisor_kb_date` | 日期/无 | 初始化探测 | 见 §0.4 |
 
 新增字段先入本表；**不得在项目文件里私自定义字段名**。配置变更一律走 `references/09_指令文件与报告模板.md` 的配置卡
@@ -136,10 +181,25 @@ source_tracking: true
 
 - 写入产物、`_instruction.md`、`99_Agent记录/` 属职责范围；**`91_知识库/` 与 `INDEX.md` 只读**
   （唯一写入者 advisor；人工供给通道由 producer 代存档，见 §2）。
-- **正文零元内容**：OUT_ 正文禁止版本记录/自检过程/附录，一律同目录 `{环节}_{项目}_meta.md`
-  时间戳追加（`references/07_文件命名与归属规范.md`）。
+- **正文白名单铁律（最高优先，适用大纲/剧本/视觉设定/分镜/视频提示词全部 OUT_）**：
+  正文**只写** layout §二骨架章节内的核心内容；**严禁**出现任何执行过程说明——日期、
+  已确认/待确认/已废弃/终版/最终版/定稿、修正/勘误/已修复、迁移说明/已对齐、
+  对比结论/相比上一版/改动原因、错误日志/机检结果/自检过程、本次执行/环境限制/人工降级，
+  以及尾行「变更记录见 _meta.md」指针。**全部移入同目录 `{环节号}_{项目}_meta.md`**（时间戳取系统时间）。
+  豁免仅限引号内台词原话、反引号路径代码、`@` 资产登记名（如 `@xxx_定稿` 不改名）。
+  落盘与交付前必过 `scripts/check_layout.py`（FAIL=0）。细则 `references/07_文件命名与归属规范.md`。
+- **元数据唯一载体声明**：`OUT_` 文件**不采用 YAML frontmatter**，环节状态与主版唯一载体是
+  `PROJECT.md` 环节状态表，且只能经 `scripts/project_status.py --mark` 写入（防多源写歪）。
+- **依赖与并行治理（脚本驱动）**：默认按 `project_status.py` 内置 `depends_on` 推进
+  （五依赖二+四、四依赖三、三依赖二等）；自定义并行声明写入配置 `stage_deps`（JSON）后，用
+  `project_status.py --deps <json> --parallel-plan` 排期——脚本自动做**循环依赖检测**（有环退出码 3 拒绝）
+  与 **`conflicts_with` 目录冲突拆批**（环节三/四同占 `02_视觉设定/` 自动排入不同批次防同写互踩）。
+  跨集并行仅在该集上游均 `已确认` 且目录隔离时进行。
 - 修改 `IN_`、已确认产物、创作者文件：先说明"改哪个/改成什么/影响哪些下游"，获许可再动。
 - 批量归档（≥3 文件）先列清单确认；引用检查未过不得移动（`references/08_版本与历史归档管理.md`）。
+- **进度与 standup 脚本化**：用户问「现在进度怎样 / 今天做什么 / standup / 卡在哪」→ 跑
+  `project_status.py --project-dir <根>`（默认状态表+next）或加 `--standup`（已完成/进行中/阻塞点/
+  昨日 meta 完成记录/最新动态），直接引用输出，不手工回忆拼凑。过程细节读 `_meta.md`。
 - 工具模式（画布 CLI/Agent/MCP）：任务确认卡一次确认后自动批量执行并逐项回执；
   探测不到工具则自动降级粘贴模式（`references/06_视频提示词格式规范.md` 产物不变）。
   细则 `references/10_执行与工具接口.md`。
@@ -163,6 +223,9 @@ source_tracking: true
 模型特化 11–15（固定末五位，生图在前）：11 模型特化_生图 · 12 模型特化_Seedance ·
 13 模型特化_MiniMaxH3 · 14 模型特化_Agens · 15 模型特化_待补充（空号占位）。
 
+**段落架构 references/layout/（全环节必载）**：
+`references/layout/输出文件段落架构.md`——通用铁律、各类 OUT_ 段落骨架、落盘与交付机检门。
+
 **H3 细则（仅 target_model=minimax-h3）**——文件为 `references/h3/{名}.md`：
 必载 3：`checklist` `h3-format` `h3-lexicon-cleanup`；
 按需 8：`spatial-anchor-and-hold` `atmosphere-and-light` `camera-four-axis-h3` `dialogue-density`
@@ -173,5 +236,11 @@ source_tracking: true
 `画风底词库`（32 条目双版本底词）· `视听语言速查`（焦段/运镜/叙事模型/光位）·
 `负面词库`（五层）· `镜头类型库`（真人机位）· `资料来源与贡献领域`（溯源档案）。
 
-**可执行 scripts/**：`scripts/h3_lint.py`（H1–H36 机检）+ `scripts/tests/`（29 用例；
-**改规则后必跑** `python scripts/tests/run_tests.py`）。Python 探测失败按 §0.0 人工降级。
+**可执行 scripts/**（Script-First，能跑脚本就不手工拼）：
+- `scripts/check_layout.py`：OUT_ 段落骨架+禁词+标题/编号机检（落盘与交付硬门，`--project-dir` 批量）。
+- `scripts/project_status.py`：七环节状态读取/进度/next/`--mark`（枚举硬校验+自动 .bak）+
+  `--check` / `--preflight` / `--deps` / `--parallel-plan` / `--standup` 五类治理门禁。
+- `scripts/h3_lint.py`：H1–H36 视频提示词机检（H3/按模型规则）。
+- 测试：**改规则/脚本后必跑** `python scripts/tests/run_tests.py`（h3 29 用例）+
+  `python scripts/tests/run_layout_tests.py`（layout 与状态治理 34 用例）+ 文档自洽检查
+  `python scripts/tests/check_docs.py`（H 码/条目数/死链一致性）。Python 探测失败按 §0.0 人工降级。
